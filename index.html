@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>PPG Kertamulya - Sistem Absensi & Pembinaan Generus</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <style>
     html, body {
       margin: 0;
@@ -12,12 +13,67 @@
       height: 100%;
       overflow: hidden;
       background-color: #F4F7F8;
+      font-family: sans-serif;
     }
     iframe {
       border: none;
       width: 100%;
       height: 100%;
       display: block;
+    }
+    /* Tombol Melayang Scan QR di Luar Iframe */
+    #btnScanFloating {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 9999;
+      background: #0F766E;
+      color: #fff;
+      border: none;
+      padding: 14px 20px;
+      border-radius: 99px;
+      font-weight: bold;
+      font-size: 14px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      cursor: pointer;
+    }
+    /* Pop-up Kamera */
+    #scannerModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.95);
+      z-index: 10000;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      color: #fff;
+    }
+    #reader {
+      width: 100%;
+      max-width: 340px;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    #scanResult {
+      margin-top: 12px;
+      font-size: 14px;
+      text-align: center;
+      min-height: 20px;
+      color: #5EEAD4;
+      font-weight: bold;
+    }
+    #btnCloseScan {
+      margin-top: 16px;
+      padding: 10px 28px;
+      border-radius: 99px;
+      background: #EF4444;
+      color: #fff;
+      border: none;
+      font-weight: bold;
+      font-size: 14px;
     }
   </style>
 </head>
@@ -27,5 +83,54 @@
     allow="camera *; microphone *; geolocation *; fullscreen *"
     allowfullscreen>
   </iframe>
+
+  <!-- Tombol Scan QR Bebas Blokir -->
+  <button id="btnScanFloating" onclick="bukaKameraLuar()">📷 Scan QR</button>
+
+  <!-- Layar Kamera -->
+  <div id="scannerModal">
+    <p style="margin-bottom: 12px; font-weight: bold;">Arahkan ke QR Code Generus</p>
+    <div id="reader"></div>
+    <div id="scanResult"></div>
+    <button id="btnCloseScan" onclick="tutupKameraLuar()">Tutup Kamera</button>
+  </div>
+
+  <script>
+    let html5QrCode;
+
+    function bukaKameraLuar() {
+      document.getElementById('scannerModal').style.display = 'flex';
+      document.getElementById('scanResult').innerText = '';
+
+      html5QrCode = new Html5Qrcode("reader");
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        (decodedText) => {
+          // Salin ID otomatis ke clipboard
+          navigator.clipboard.writeText(decodedText).catch(() => {});
+          document.getElementById('scanResult').innerText = `ID Disalin: ${decodedText}`;
+          tutupKameraLuar();
+          alert(`QR Terbaca!\nID: ${decodedText}\n\nSudah disalin otomatis — tinggal tempel (paste) di kotak "Atau scan alat scanner / ketik ID..."`);
+        },
+        () => {}
+      ).catch(err => {
+        document.getElementById('scanResult').innerText = 'Gagal membuka kamera: ' + err;
+      });
+    }
+
+    function tutupKameraLuar() {
+      if (html5QrCode) {
+        html5QrCode.stop().then(() => {
+          html5QrCode.clear();
+          document.getElementById('scannerModal').style.display = 'none';
+        }).catch(() => {
+          document.getElementById('scannerModal').style.display = 'none';
+        });
+      } else {
+        document.getElementById('scannerModal').style.display = 'none';
+      }
+    }
+  </script>
 </body>
 </html>
