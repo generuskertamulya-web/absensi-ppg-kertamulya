@@ -139,7 +139,6 @@
         { fps: 10, qrbox: { width: 240, height: 240 } },
         (decodedText) => {
           const cleanId = String(decodedText).trim();
-          // Tetap salin ke clipboard sebagai cadangan
           navigator.clipboard.writeText(cleanId).catch(() => {});
           document.getElementById('scanResult').innerText = `Terbaca: ${cleanId}`;
 
