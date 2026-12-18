@@ -21,8 +21,9 @@
       height: 100%;
       display: block;
     }
-    /* Tombol Melayang Scan QR di Luar Iframe */
+    /* Tombol Melayang Scan QR (Sembunyi secara default, muncul hanya di tab Absensi) */
     #btnScanFloating {
+      display: none;
       position: fixed;
       bottom: 20px;
       right: 20px;
@@ -79,12 +80,13 @@
 </head>
 <body>
   <iframe
+    id="gasIframe"
     src="https://script.google.com/macros/s/AKfycbwhtdFrcujHfD21gFv_CJmvx2Lb4F90loYWHQlanoGyL9nxnKqw_C2gnXwJdBl7Phn7/exec"
     allow="camera *; microphone *; geolocation *; fullscreen *"
     allowfullscreen>
   </iframe>
 
-  <!-- Tombol Scan QR Bebas Blokir -->
+  <!-- Tombol Scan QR Bebas Blokir (muncul otomatis di tab Absensi) -->
   <button id="btnScanFloating" onclick="bukaKameraLuar()">📷 Scan QR</button>
 
   <!-- Layar Kamera -->
@@ -97,6 +99,35 @@
 
   <script>
     let html5QrCode;
+    const iframe = document.getElementById('gasIframe');
+    const btnScan = document.getElementById('btnScanFloating');
+
+    // Menerima sinyal dari dalam Apps Script
+    window.addEventListener('message', function(event) {
+      if (!event.data || !event.data.type) return;
+
+      // 1. Tampilkan tombol Scan QR hanya di tab Absensi
+      if (event.data.type === 'SHOW_SCAN_BTN') {
+        btnScan.style.display = 'block';
+      }
+      // 2. Sembunyikan tombol Scan QR di luar tab Absensi
+      else if (event.data.type === 'HIDE_SCAN_BTN') {
+        btnScan.style.display = 'none';
+      }
+      // 3. Download Kartu QR PNG bebas blokir di HP
+      else if (event.data.type === 'DOWNLOAD_QR_PNG' && event.data.dataUrl) {
+        const a = document.createElement('a');
+        a.href = event.data.dataUrl;
+        a.download = event.data.fileName || 'QR_Generus.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+      // 4. Buka WhatsApp bebas blokir iframe
+      else if (event.data.type === 'OPEN_WA' && event.data.url) {
+        window.open(event.data.url, '_blank');
+      }
+    });
 
     function bukaKameraLuar() {
       document.getElementById('scannerModal').style.display = 'flex';
@@ -107,11 +138,17 @@
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 240, height: 240 } },
         (decodedText) => {
-          // Salin ID otomatis ke clipboard
-          navigator.clipboard.writeText(decodedText).catch(() => {});
-          document.getElementById('scanResult').innerText = `ID Disalin: ${decodedText}`;
+          const cleanId = String(decodedText).trim();
+          // Tetap salin ke clipboard sebagai cadangan
+          navigator.clipboard.writeText(cleanId).catch(() => {});
+          document.getElementById('scanResult').innerText = `Terbaca: ${cleanId}`;
+
+          // Kirim langsung ke Apps Script agar otomatis tercatat Hadir + bunyi "tiit"
+          if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.postMessage({ type: 'QR_SCANNED', id: cleanId }, '*');
+          }
+
           tutupKameraLuar();
-          alert(`QR Terbaca!\nID: ${decodedText}\n\nSudah disalin otomatis — tinggal tempel (paste) di kotak "Atau scan alat scanner / ketik ID..."`);
         },
         () => {}
       ).catch(err => {
